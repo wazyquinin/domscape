@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "domscape": {
+      "command": "domscape",
+      "args": ["mcp"]
+    }
+  }
+}

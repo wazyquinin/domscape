@@ -1,0 +1,12 @@
+{
+  "name": "domscape",
+  "displayName": "DOMScape",
+  "version": "0.8.0",
+  "description": "Zero-pixel C++23 browser engine for AI agents (0 MB idle Chrome RAM): 8 MCP tools, 5 MCP prompts, Fort Knox v2, QuickJS -O2, Wasm 128-bit SIMD (0xFD), Software Rasterizer + GLSL ES 1.00/3.00 bytecode shader VM (structs, recursion, dFdx/dFdy/fwidth, offscreen FBO render-to-texture, near-plane clipping, textures, blending, culling, scissor), WebFont engine (TTF/OTF CFF+CFF2/WOFF1/WOFF2 + Variable Fonts fvar/avar/gvar/HVAR/vstore/blend, numeric font-weight 100-900, CSS font-variation-settings, kern Format 0 + GPOS PairPos 2/9, GSUB 1/4/7 Arabic contextual joining & RTL Arabic/Hebrew visual ordering, anonymous-CORS @font-face fetch), NativeOcr v3 (dark scanner-frame border cropping) + lazily auto-discovered 131 KB 84-char int8 DSOCR01 cursive/symbol/freehand CRNN+CTC neural OCR (ScopedModelBatch 0 B idle RAM, prefix share/domscape/models auto-discovery, --ocr-model / DOMSCAPE_OCR_MODEL override), AvDecoder v3 (FLAC LPC/fMP4 wvtt+stpp/WebM/HLS/DASH/DRM inspect), 22 official API bridges (all 9 of 9 AuthProfile bridges verified over real OpenSSL TLS + live HTTPS probes), bulk parallel research, and opt-in GPU WebGL VisualSession (0 MB -> Chrome -> session_close -> 0 MB). Honest limits: no WAF/CAPTCHA/login bypass, no DRM decryption, complex Indic conjunct reordering out of scope without HarfBuzz, arbitrary messy freehand handwriting may still benefit from external tesseract/domain DSOCR01 weights, and photorealism/extreme V8-JIT mega-apps (Figma/Docs/Gmail/Notion/Linear/X JS) offer opt-in Chromium VisualSession (asks user first).",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Research the top 15 Rust async runtimes in parallel with DOMScape, save to a corpus, and cite the best benchmark takeaways",
+    "Extract structured product/package JSON from this URL using DOMScape's API discovery and schema extractor",
+    "Capture this entire docs site into a single clean Markdown file using DOMScape"
+  ]
+}

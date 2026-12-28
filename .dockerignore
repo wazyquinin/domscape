@@ -1,0 +1,11 @@
+**
+!CMakeLists.txt
+!LICENSE
+!THIRD_PARTY_NOTICES.txt
+!src/
+!src/**
+!models/
+!models/dsocr01_cursive.bin
+
+!plugin/
+!plugin/plugin.json

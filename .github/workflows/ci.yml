@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: "15 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      client_compat:
+        description: Run optional Playwright, Puppeteer and chromedp client checks
+        type: boolean
+        default: false
+      full_platform:
+        description: Run GPU and live upstream suites on a dedicated Linux runner
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config libssl-dev zlib1g-dev \
+            libbrotli-dev libzstd-dev python3
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake ninja pkg-config openssl@3 brotli zstd
+
+      - name: Configure & Build (Release)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+
+      - name: Unit Tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Binary Size & E2E Tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          strip -s build/domscape -o /tmp/domscape_stripped
+          SZ=$(stat -c "%s" /tmp/domscape_stripped)
+          rm -f /tmp/domscape_stripped
+          echo "Stripped binary size: ${SZ} bytes"
+          test "$SZ" -le $((5 * 1024 * 1024))
+          python3 tests/test_e2e_mcp.py
+          python3 tests/test_e2e_agent_features.py
+          python3 tests/test_e2e_v2_capabilities.py
+          python3 tests/test_e2e_v3_pseudo_tools.py
+          python3 tests/test_e2e_v4_boundaries.py
+          python3 tests/test_e2e_v5_boundaries.py
+          python3 tests/test_e2e_v6_boundaries.py
+          python3 tests/test_e2e_firewall.py
+          python3 tests/test_e2e_regressions.py
+          python3 tests/test_e2e_web_apis.py
+          python3 tests/test_e2e_robustness.py
+          python3 tests/test_e2e_dialogs.py
+          python3 tests/test_e2e_concurrency.py
+          python3 tests/test_e2e_agent_runtime.py
+          ./build/domscape bench --bulk 10000 --concurrency 64
+
+      - name: macOS loopback E2E
+        if: runner.os == 'macOS'
+        run: |
+          python3 tests/test_e2e_mcp.py
+          python3 tests/test_e2e_regressions.py
+          python3 tests/test_e2e_web_apis.py
+          python3 tests/test_e2e_robustness.py
+          python3 tests/test_e2e_dialogs.py
+          python3 tests/test_e2e_concurrency.py
+          python3 tests/test_e2e_agent_runtime.py
+
+      - name: Exercise optional CDP clients
+        if: runner.os == 'Linux' && (github.event_name == 'schedule' || inputs.client_compat)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/clients" --ignore-scripts --no-fund --no-audit playwright-core@1.60.0 puppeteer-core@24.16.0
+          (cd tests/compat && go build -mod=readonly -o "$RUNNER_TEMP/check-chromedp" .)
+          export NODE_PATH="$RUNNER_TEMP/clients/node_modules"
+          python3 tests/compat/check.py "$RUNNER_TEMP/check-chromedp"
+          python3 tests/compat/check.py "$RUNNER_TEMP/check-chromedp" --high-level
+
+      - name: Exercise mixed workload
+        if: runner.os == 'Linux'
+        run: python3 tests/soak.py --seconds 60 --interval 0.25
+
+      - name: Check installation
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/domscape"
+          test -x "$RUNNER_TEMP/domscape/bin/domscape"
+          cmp models/dsocr01_cursive.bin "$RUNNER_TEMP/domscape/share/domscape/models/dsocr01_cursive.bin"
+
+      - name: Check Linux image
+        if: runner.os == 'Linux'
+        run: |
+          docker build -t domscape-ci .
+          docker run --rm --network none domscape-ci bench --bulk 100 --concurrency 4
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: ["address,undefined", "thread"]
+    env:
+      ASAN_OPTIONS: detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1
+      TSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev zlib1g-dev libbrotli-dev libzstd-dev
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG=-g1 -DDOMSCAPE_SANITIZERS="${{ matrix.sanitizer }}"
+      - run: cmake --build build --parallel 3
+      - run: ctest --test-dir build --output-on-failure
+      - run: python3 tests/test_e2e_regressions.py
+      - run: python3 tests/test_e2e_robustness.py
+      - run: python3 tests/test_e2e_dialogs.py
+      - run: python3 tests/test_e2e_concurrency.py
+      - run: python3 tests/test_e2e_agent_runtime.py
+
+  # These two jobs need a private GPU machine. They stay off until the repository variable GPU_RUNNER is 'true'.
+  full-platform:
+    if: vars.GPU_RUNNER == 'true' && github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_platform))
+    runs-on: [self-hosted, linux, domscape-gpu]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel 4
+      - run: python3 tests/test_e2e_visual_gpu.py
+      - run: python3 tests/test_e2e_v7_realworld_external.py
+
+  weekly-soak:
+    if: vars.GPU_RUNNER == 'true' && github.event_name == 'schedule'
+    runs-on: [self-hosted, linux, domscape-gpu]
+    timeout-minutes: 1500
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target domscape --parallel 4
+      - run: python3 tests/soak.py --seconds 86400

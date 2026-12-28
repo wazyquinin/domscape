@@ -1,0 +1,17 @@
+/build*/
+/cmake-build-*/
+/CMakeUserPresets.json
+/compile_commands.json
+__pycache__/
+*.py[cod]
+*.qbc
+.domscape-v2/
+.env
+.env.*
+/*.json
+*.json.tmp.*
+/*.jsonl
+/urls.txt
+/sessions/
+/dist/
+/domscape-output/
