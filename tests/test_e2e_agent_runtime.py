@@ -133,11 +133,11 @@ class Tasks(unittest.TestCase):
         self.assertEqual(self.http.visits.count('/results?q=missing'), 1)
 
     def test_semantic_form(self):
-        r = self.task(url=self.url, action='type', target={'name': 'city'}, value='Kochi')
+        r = self.task(url=self.url, action='type', target={'name': 'city'}, value='Lisbon')
         self.assertEqual(r['error'], 'ambiguous_target')
         self.assertEqual(r['matches'], 2)
         r = self.task(tab_id=r['tab_id'], steps=[
-            dict(action='type', target={'name': 'City', 'within': 'Shipping'}, value='Kochi'),
+            dict(action='type', target={'name': 'City', 'within': 'Shipping'}, value='Lisbon'),
             dict(action='check', target={'name': 'Express'}, value=True),
             dict(action='select', target={'name': 'Size'}, value='l'),
             dict(action='assert', expect={'role': 'textbox', 'name': 'City', 'count': 2}),
@@ -169,13 +169,13 @@ class Tasks(unittest.TestCase):
         self.assertTrue(moved['ok'], moved)
         self.assertEqual(moved['untrusted_page']['controls'][0]['field'], 'country')
         target = dict(ref=city['ref'], key=city['key'], state=first['state'])
-        result = self.task(client, tab_id=tab, action='type', target=target, value='Kochi')
+        result = self.task(client, tab_id=tab, action='type', target=target, value='Lisbon')
         self.assertEqual(result.get('rebound'), 1, result)
         self.assertTrue(result['verified'], result)
         expr = """JSON.stringify([document.querySelector('[name=country]').value,
                                   document.querySelector('[name=city]').value])"""
         values = client.call_tool('browser_eval', {'tab_id': tab, 'expression': expr})
-        self.assertEqual(json.loads(values['content'][0]['text']), ['', 'Kochi'])
+        self.assertEqual(json.loads(values['content'][0]['text']), ['', 'Lisbon'])
 
     def test_budget(self):
         r = self.task(url=self.url + '/many', token_budget=128)

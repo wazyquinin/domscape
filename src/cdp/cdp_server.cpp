@@ -1519,7 +1519,9 @@ int CdpServer::run() {
     ::close(fd);
   }
   conns.clear();
-  close_fds();
+  // stop() may still be writing to the wake pipe, so that stays open until destruction.
+  ::close(listen_fd_);
+  listen_fd_ = -1;
   return 0;
 }
 

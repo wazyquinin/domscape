@@ -321,6 +321,12 @@ if(AIB_IS_RELEASE)
     target_link_options(domscape PRIVATE -Wl,-dead_strip)
   else()
     target_link_options(domscape PRIVATE -Wl,--gc-sections -Wl,--as-needed -Wl,-O1 -Wl,-s)
+    # Distributions that build PIE by default (Ubuntu) otherwise add about 300 KB of relocations.
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX -Wl,-z,pack-relative-relocs AIB_HAS_RELR)
+    if(AIB_HAS_RELR)
+      target_link_options(domscape PRIVATE -Wl,-z,pack-relative-relocs)
+    endif()
   endif()
 endif()
 
