@@ -32,6 +32,7 @@
 #include "net/poller.hpp"
 #include "net/proxy.hpp"
 #include "net/robots.hpp"
+#include "net/socket_utils.hpp"
 #include "net/websocket.hpp"
 #include "visual/gpu_manager.hpp"
 #include "visual/native_renderer.hpp"
@@ -1107,7 +1108,7 @@ void test_h2_pool_and_fault_injection() {
       },
       nullptr);
 
-  int lfd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int lfd = socket(AF_INET, SOCK_STREAM, 0);
   int one = 1;
   setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
   struct sockaddr_in addr{};
@@ -2140,7 +2141,7 @@ void test_async_dns_fast_extractor_and_simhash() {
         "extract_best_snippet selects query-matching line within token cap", snip);
 
   // 5. AsyncFetcher loopback test (keep-alive, chunked, 302 redirect, SSRF block)
-  int lfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
   int one = 1;
   setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
   struct sockaddr_in addr{};
@@ -2258,7 +2259,7 @@ void test_pdf_proxy_robots_and_lsh_simhash() {
         "host_bypasses_proxy matches suffix and host:port rules");
 
   // Loopback mock SOCKS5 server (no-auth + CONNECT)
-  int slfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int slfd = ::socket(AF_INET, SOCK_STREAM, 0);
   int one = 1;
   setsockopt(slfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
   struct sockaddr_in saddr{};
@@ -2294,7 +2295,7 @@ void test_pdf_proxy_robots_and_lsh_simhash() {
     ::close(slfd);
   });
   if (sbound) {
-    int cfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    int cfd = ::socket(AF_INET, SOCK_STREAM, 0);
     int crc = ::connect(cfd, reinterpret_cast<struct sockaddr*>(&saddr), sizeof(saddr));
     ProxySpec mock_s = parse_proxy_url("socks5h://127.0.0.1:" + std::to_string(sport));
     std::string serr;
@@ -2307,7 +2308,7 @@ void test_pdf_proxy_robots_and_lsh_simhash() {
   }
 
   // Loopback mock HTTP forward proxy + AsyncFetcher SSRF check
-  int plfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int plfd = ::socket(AF_INET, SOCK_STREAM, 0);
   setsockopt(plfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
   struct sockaddr_in paddr{};
   paddr.sin_family = AF_INET;
@@ -2532,7 +2533,7 @@ void test_inbuilt_agent_tools() {
         qr.formatted);
 
   // 5. PageCache ETag 304 Not Modified + semantic diff
-  int lfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
   int one = 1;
   setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
   struct sockaddr_in addr{};
@@ -7689,16 +7690,16 @@ void test_v8_remaining_caveats() {
 
 // A full listen queue on 127.0.0.1 drops new connections, like a host that never answers.
 static void test_connect_limit_covers_every_attempt() {
-  int lfd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   socklen_t len = sizeof(addr);
-  bool ready = ::bind(lfd, reinterpret_cast<sockaddr*>(&addr), len) == 0 && ::listen(lfd, 0) == 0 &&
+  bool ready = ::bind(lfd, reinterpret_cast<sockaddr*>(&addr), len) == 0 && ::listen(lfd, 1) == 0 &&
                ::getsockname(lfd, reinterpret_cast<sockaddr*>(&addr), &len) == 0;
   std::vector<int> fill;
   for (int i = 0; ready && i < 4; ++i) {
-    int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    int fd = open_async_socket(AF_INET, SOCK_STREAM, 0);
     ::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
     fill.push_back(fd);
   }
