@@ -775,6 +775,9 @@ void test_live_bug_regressions() {
       }
       @media (width >= 768px) { .range-desktop-hide { display: none; } }
       @media (width <= 640px) { .range-mobile-hide { display: none; } }
+      @media (width<=calc(48rem - .02px)) { .calc-mobile-hide { display: none; } }
+      @media (width >= calc(48rem + 1px)) { .calc-desktop-hide { display: none; } }
+      @media (max-width: calc(48rem - 1px)) { .calc-max-hide { display: none; } }
     </style></head><body>
       <div id="c1">1</div>
       <div id="c2">2</div>
@@ -793,6 +796,9 @@ void test_live_bug_regressions() {
       <div id="pbox" class="parent-box">Parent Visible<div id="nhid" class="nested-hidden">Nested Hidden</div></div>
       <div id="rdh" class="range-desktop-hide">h</div>
       <div id="rmh" class="range-mobile-hide">v</div>
+      <div id="cmh" class="calc-mobile-hide">v</div>
+      <div id="cdh" class="calc-desktop-hide">h</div>
+      <div id="cxh" class="calc-max-hide">v</div>
     </body></html>
   )HTML");
   StyleEngine st;
@@ -814,6 +820,9 @@ void test_live_bug_regressions() {
   check(st.is_hidden(dom, dom.get_element_by_id("nhid")), "CSS nesting expands .parent-box .nested-hidden");
   check(st.is_hidden(dom, dom.get_element_by_id("rdh")), "@media (width >= 768px) matches desktop viewport");
   check(!st.is_hidden(dom, dom.get_element_by_id("rmh")), "@media (width <= 640px) skipped on desktop viewport");
+  check(!st.is_hidden(dom, dom.get_element_by_id("cmh")), "@media (width<=calc(...)) skipped on desktop viewport");
+  check(st.is_hidden(dom, dom.get_element_by_id("cdh")), "@media (width >= calc(...)) matches desktop viewport");
+  check(!st.is_hidden(dom, dom.get_element_by_id("cxh")), "@media (max-width: calc(...)) skipped on desktop viewport");
 
   // 2. Indexed StyleEngine performance regression guard (1,500 rules x 600 nodes)
   std::string big_css;
@@ -2609,6 +2618,36 @@ void test_inbuilt_agent_tools() {
   } else {
     stop.store(true);
     srv.join();
+  }
+}
+
+// A dark overlay that fades out must win over a weaker light one, and must not open a way to hide text.
+void test_see_through_gradient_text() {
+  DomTree dom;
+  dom.parse_html(R"html(<!doctype html><html><head><style>
+    body { background: #fff; }
+    .w { color: #fff; }
+    .d { background-color: #000; }
+    .s { background: linear-gradient(45deg, #fff 25%, rgba(255,255,255,.98) 26%, rgba(255,255,255,0) 78%); }
+    .s.k { background: linear-gradient(65deg, #000 0, transparent 99%); }
+    .sliver { background: linear-gradient(65deg, #000 0, transparent 1px); }
+    .fade { background: linear-gradient(#fff, transparent); }
+    .solid { background: #fff; }
+    .solid.under2 { background: linear-gradient(#000, transparent), #fff; }
+  </style></head><body>
+    <div class="d"><div class="s k"><p id="card" class="w">headline</p></div></div>
+    <div class="d"><div class="s"><p id="light" class="w">white on the light overlay</p></div></div>
+    <div class="sliver"><p id="sliver" class="w">white page behind a sliver</p></div>
+    <div class="d"><div class="fade"><p id="fade" class="w">white on a white fade</p></div></div>
+    <div class="d"><div class="solid under2"><p id="layer" class="w">white layer below</p></div></div>
+  </body></html>)html");
+  StyleEngine st;
+  for (uint32_t sid : dom.query_selector_all(0, "style")) st.add_stylesheet(dom.text_content(sid), 0);
+  auto by_id = [&](const char* id) { return dom.query_selector(0, std::string("#") + id); };
+  check(!st.is_hidden(dom, by_id("card")), "white text on a dark see-through overlay is kept");
+  for (const char* id : {"light", "sliver", "fade", "layer"}) {
+    check(st.is_hidden(dom, by_id(id)) && st.is_stealth_hidden(dom, by_id(id)),
+          (std::string("white text on white stays hidden behind a gradient: ") + id).c_str());
   }
 }
 
@@ -7793,6 +7832,7 @@ int main() {
   test_async_dns_fast_extractor_and_simhash();
   test_pdf_proxy_robots_and_lsh_simhash();
   test_inbuilt_agent_tools();
+  test_see_through_gradient_text();
   test_fort_knox_prompt_injection_and_dlp();
   test_live_audit_fixes();
   test_official_api_adapters();

@@ -212,6 +212,18 @@ bool colors_nearly_equal(uint32_t a, uint32_t b) {
   return std::abs(ar - br) <= 8 && std::abs(ag - bg) <= 8 && std::abs(ab - bb) <= 8;
 }
 
+// True when the whole value is one linear-gradient(...), with no further layer or colour after it.
+bool is_single_gradient(std::string_view val) {
+  val = trim_sv(val);
+  if (!val.starts_with("linear-gradient(")) return false;
+  int depth = 0;
+  for (size_t i = 0; i < val.size(); ++i) {
+    if (val[i] == '(') ++depth;
+    else if (val[i] == ')' && --depth == 0) return i + 1 == val.size();
+  }
+  return false;
+}
+
 bool extract_background_color_token(std::string_view val, uint32_t& out_rgb, bool& out_transparent) {
   if (val.find("url(") != std::string_view::npos ||
       val.find("gradient(") != std::string_view::npos ||
@@ -342,6 +354,26 @@ bool is_transform_hidden(std::string_view val) {
   return false;
 }
 
+// A length in a media query: a plain one, or a sum such as "calc(48rem - .02px)". Below 0: unknown.
+double parse_media_length(std::string_view s) {
+  s = trim_sv(s);
+  if (!s.starts_with("calc(")) return parse_css_px_value(s);
+  if (!s.ends_with(")")) return -1.0;
+  std::string_view in = s.substr(5, s.size() - 6);
+  double total = 0.0;
+  double sign = 1.0;
+  while (true) {
+    // CSS requires spaces around + and - here, so "-1px" and "1e-2px" are not split.
+    const size_t op = std::min(in.find(" + "), in.find(" - "));
+    double px = 0.0;
+    if (!parse_css_px_signed(in.substr(0, op), px)) return -1.0;
+    total += sign * px;
+    if (op == std::string_view::npos) return total;
+    sign = in[op + 1] == '-' ? -1.0 : 1.0;
+    in.remove_prefix(op + 3);
+  }
+}
+
 // Evaluate whether a single media query branch (no top-level commas) applies to 1280x900 desktop.
 bool eval_single_media_query(std::string_view q) {
   constexpr double kViewportW = 1280.0;
@@ -404,8 +436,12 @@ bool eval_single_media_query(std::string_view q) {
         toks.push_back({true, std::move(op)});
       } else {
         size_t s = i;
-        while (i < expr.size() && !std::isspace(static_cast<unsigned char>(expr[i])) &&
-               expr[i] != '<' && expr[i] != '>' && expr[i] != '=') {
+        int par = 0;
+        while (i < expr.size() &&
+               (par > 0 || (!std::isspace(static_cast<unsigned char>(expr[i])) &&
+                            expr[i] != '<' && expr[i] != '>' && expr[i] != '='))) {
+          if (expr[i] == '(') ++par;
+          else if (expr[i] == ')') --par;
           ++i;
         }
         toks.push_back({false, std::string(expr.substr(s, i - s))});
@@ -413,16 +449,16 @@ bool eval_single_media_query(std::string_view q) {
     }
     if (toks.size() == 3 && toks[1].is_op) {
       if (toks[0].text == "width") {
-        double rhs = parse_css_px_value(toks[2].text);
+        double rhs = parse_media_length(toks[2].text);
         return rhs < 0.0 ? true : cmp_op(kViewportW, toks[1].text, rhs);
       }
       if (toks[2].text == "width") {
-        double lhs = parse_css_px_value(toks[0].text);
+        double lhs = parse_media_length(toks[0].text);
         return lhs < 0.0 ? true : cmp_op(lhs, toks[1].text, kViewportW);
       }
     } else if (toks.size() == 5 && toks[1].is_op && toks[3].is_op && toks[2].text == "width") {
-      double lhs = parse_css_px_value(toks[0].text);
-      double rhs = parse_css_px_value(toks[4].text);
+      double lhs = parse_media_length(toks[0].text);
+      double rhs = parse_media_length(toks[4].text);
       bool ok1 = lhs < 0.0 ? true : cmp_op(lhs, toks[1].text, kViewportW);
       bool ok2 = rhs < 0.0 ? true : cmp_op(kViewportW, toks[3].text, rhs);
       return ok1 && ok2;
@@ -447,17 +483,17 @@ bool eval_single_media_query(std::string_view q) {
     pos = k + 1;
 
     // Skip compound parenthesized groups like "((min-width: 768px) and ...)" by recursing only on inner parens
-    if (feat.find('(') != std::string_view::npos) continue;
+    if (feat.find('(') != std::string_view::npos && feat.find("calc(") == std::string_view::npos) continue;
 
     size_t col = feat.find(':');
     if (col != std::string_view::npos) {
       std::string_view fname = trim_sv(feat.substr(0, col));
       std::string_view fval = trim_sv(feat.substr(col + 1));
       if (fname == "min-width") {
-        double px = parse_css_px_value(fval);
+        double px = parse_media_length(fval);
         if (px >= 0.0 && kViewportW < px) return finish(false);
       } else if (fname == "max-width") {
-        double px = parse_css_px_value(fval);
+        double px = parse_media_length(fval);
         if (px >= 0.0 && kViewportW > px) return finish(false);
       }
     } else if (feat.find("width") != std::string_view::npos &&
@@ -1125,6 +1161,10 @@ std::vector<StyleEngine::Declaration> StyleEngine::parse_declarations(std::strin
                           format_hex_rgb(stops.front()).c_str(),
                           format_hex_rgb(stops.back()).c_str());
             norm_val = gbuf;
+            has_norm = true;
+          } else if (stops.size() == 1 && prop == "background" && is_single_gradient(val)) {
+            // One solid stop fading out: the backdrop shows through, tinted by that stop.
+            norm_val = "s:" + format_hex_rgb(stops.front());
             has_norm = true;
           }
         }
@@ -1875,6 +1915,7 @@ void StyleEngine::apply_declaration(const Declaration& d,
             out.bg_color_rgb = r0;
             out.has_bg_color = true;
             out.bg_transparent = false;
+            out.has_bg_tint = false;
           }
         }
       } else if (d.val.starts_with("g:")) {
@@ -1894,9 +1935,21 @@ void StyleEngine::apply_declaration(const Declaration& d,
             out.bg_color_rgb = r0;
             out.has_bg_color = true;
             out.bg_transparent = false;
+            out.has_bg_tint = false;
           }
         }
+      } else if (d.val.starts_with("s:")) {
+        uint32_t rgb = 0;
+        bool transp = false;
+        if (parse_css_color(std::string_view(d.val).substr(2), rgb, transp) && !transp) {
+          out.has_bg_color = true;
+          out.bg_transparent = true;
+          out.has_gradient = false;
+          out.has_bg_tint = true;
+          out.bg_tint_rgb = rgb;
+        }
       } else if (d.val == "t") {
+        out.has_bg_tint = false;
         out.has_bg_color = true;
         out.bg_transparent = true;
         out.has_gradient = false;
@@ -1907,6 +1960,7 @@ void StyleEngine::apply_declaration(const Declaration& d,
           out.bg_color_rgb = rgb;
           out.has_bg_color = true;
           out.bg_transparent = false;
+          out.has_bg_tint = false;
           out.has_gradient = false;
         }
       }
@@ -2151,6 +2205,8 @@ bool StyleEngine::check_hidden_internal(const DomTree& dom,
   bool decided_fg = false;
   uint32_t fg_rgb = 0;
   bool decided_bg = false;
+  bool decided_tint = false;
+  uint32_t tint_rgb = 0;
   uint32_t bg_rgb = 0;
   bool saw_soft_ancestor = false;
 
@@ -2158,7 +2214,7 @@ bool StyleEngine::check_hidden_internal(const DomTree& dom,
     if (!out_stealth && cur != node_id) {
       int8_t cv = hidden_cache_[cur];
       if (cv == 1) { hidden = true; hard_hidden = true; break; }
-      if (cv == 0 && !decided_font && !decided_fg && !decided_bg) {
+      if (cv == 0 && !decided_font && !decided_fg && !decided_bg && !decided_tint) {
         hidden = false;
         break;
       }
@@ -2201,6 +2257,10 @@ bool StyleEngine::check_hidden_internal(const DomTree& dom,
         decided_fg = true;
         fg_rgb = cs.fg_color_rgb;
       }
+      if (!decided_bg && !decided_tint && cs.has_bg_tint) {
+        decided_tint = true;
+        tint_rgb = cs.bg_tint_rgb;
+      }
       if (!decided_bg && cs.has_bg_color && !cs.bg_transparent) {
         decided_bg = true;
         bg_rgb = cs.bg_color_rgb;
@@ -2215,7 +2275,8 @@ bool StyleEngine::check_hidden_internal(const DomTree& dom,
     }
   }
 
-  if (!hard_hidden && (font_hidden || (decided_fg && decided_bg && colors_nearly_equal(fg_rgb, bg_rgb)))) {
+  if (!hard_hidden && (font_hidden || (decided_fg && decided_bg && colors_nearly_equal(fg_rgb, bg_rgb)) ||
+                       (decided_fg && decided_tint && colors_nearly_equal(fg_rgb, tint_rgb)))) {
     hidden = true;
     stealth = true;
   }
@@ -2227,7 +2288,7 @@ bool StyleEngine::check_hidden_internal(const DomTree& dom,
       hidden_cache_[node_id] = 2;
     }
   } else {
-    if (!saw_soft_ancestor && !decided_font && !decided_fg && !decided_bg) {
+    if (!saw_soft_ancestor && !decided_font && !decided_fg && !decided_bg && !decided_tint) {
       for (uint32_t cid : hard_chain) hidden_cache_[cid] = 0;
     } else {
       hidden_cache_[node_id] = 0;

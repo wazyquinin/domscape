@@ -31,6 +31,8 @@ struct ComputedStyle {
   uint32_t bg_color_rgb = 0;
   bool has_bg_color = false;
   bool bg_transparent = false;
+  bool has_bg_tint = false;  // see-through gradient: both the tint and the backdrop count
+  uint32_t bg_tint_rgb = 0;
   // Compact visual rasterizer fields
   float border_radius_px = 0.0f;
   float border_width_px = 0.0f;
