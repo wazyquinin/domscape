@@ -26,15 +26,16 @@ mark{background:#ff7a7022;color:var(--bad);box-decoration-break:clone;-webkit-bo
 .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(16px,4vw,56px);align-items:end}
 .g{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:26px 0;border-top:1px solid var(--line)}.two+.g{margin-top:40px}.g h3{font-size:19px;line-height:1.4}.g small{display:block;font-size:15px;font-weight:400;color:var(--dim)}
 .r{display:grid;grid-template-columns:104px minmax(0,1fr) 72px 48px;gap:14px;align-items:center;font-size:15px;line-height:30px;color:var(--dim);font-variant-numeric:tabular-nums}.r i{display:block;height:10px}.r u{display:block;height:100%;min-width:3px;border-radius:2px;background:#4b4b54}.r b,.r em{font:inherit;text-align:right}.r.d{color:var(--ink);font-weight:600}.r.d u{background:var(--cy)}
+.f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(20px,3vw,40px)}.f h4{font-size:17px;font-weight:600;line-height:1.4;margin:0 0 6px}.f p{font-size:16px;line-height:1.55}.go+.g,h2+.g{margin-top:40px}
 .st{list-style:none;padding:0;margin:40px 0 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.st li{border:1px solid var(--line);border-radius:12px;background:var(--up);padding:10px 20px 20px}.h{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
 button{font:500 15px Geist,system-ui,sans-serif;color:var(--dim);background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer}button:hover{color:var(--ink)}
 .lim{list-style:none;padding:0;margin:40px 0 0}.lim li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:4px clamp(16px,4vw,56px);padding:18px 0;border-top:1px solid var(--line);color:var(--dim)}.lim b{font-weight:500;color:var(--ink)}
 footer{border-top:1px solid var(--line);font-size:15px;color:var(--dim)}footer .w{display:flex;flex-wrap:wrap;gap:0 26px;padding-block:22px}footer a,footer span{padding:8px 0}
-@media(max-width:780px){.pair,.two,.g,.st,.lim li{grid-template-columns:minmax(0,1fr)}.pair>div+div{border-left:0;border-top:1px solid var(--line)}.g{gap:12px}.r{grid-template-columns:88px minmax(0,1fr) 62px 40px;gap:10px}.hero p{font-size:18px}}
+@media(max-width:780px){.pair,.two,.g,.f,.st,.lim li{grid-template-columns:minmax(0,1fr)}.pair>div+div{border-left:0;border-top:1px solid var(--line)}.g{gap:12px}.r{grid-template-columns:88px minmax(0,1fr) 62px 40px;gap:10px}.hero p{font-size:18px}}
 </style>
 </head>
 <body>
-<header><div class="w"><img src="logo.svg" alt=""><span>DOMScape</span><a href="#install">Install</a><a href="https://github.com/wazyquinin/domscape">GitHub</a></div></header>
+<header><div class="w"><img src="logo.svg" alt=""><span>DOMScape</span><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/wazyquinin/domscape">GitHub</a></div></header>
 <main>
 <section class="hero"><div class="w">
 <h1>A small browser for AI agents</h1>
@@ -52,6 +53,31 @@ Upgrade with your package manager as usual.
 <s>[/untrusted_web_content]</s></pre></div>
 </div>
 <p class="cap">Real output from a test page. DOMScape also blocks requests that would send cookies or recognised API keys to another site. This lowers the risk but doesn’t remove it: an instruction in visible text can still get through.</p>
+</div></section>
+
+<section id="features"><div class="w">
+<h2>What your agent can do</h2>
+<div class="g"><h3>Read</h3><div class="f">
+<div><h4>Clean page text</h4><p>Get a page as Markdown, plain text, links, tables or code, cut to the token limit you set.</p></div>
+<div><h4>PDFs</h4><p>Text from PDFs comes back in page order. You don’t need a separate PDF tool.</p></div>
+<div><h4>YouTube transcripts</h4><p>Read a video’s captions with timestamps, without downloading the video.</p></div>
+</div></div>
+<div class="g"><h3>Act</h3><div class="f">
+<div><h4>Clicks and forms</h4><p>Buttons, links and fields get short names such as @e3. Your agent can click, type, choose and submit.</p></div>
+<div><h4>Several steps in one call</h4><p>Search, click, check the result and read the page in a single request.</p></div>
+<div><h4>Only what changed</h4><p>After an action, ask for the difference instead of the whole page again.</p></div>
+</div></div>
+<div class="g"><h3>Research</h3><div class="f">
+<div><h4>Built-in search</h4><p>Search DuckDuckGo, Wikipedia, GitHub, Hacker News, arXiv and YouTube without an API key.</p></div>
+<div><h4>Many pages at once</h4><p>Give it a list of addresses. It reads them in parallel, saves the results and can resume a stopped job.</p></div>
+<div><h4>Whole sections of a site</h4><p>Follow the links from one page and save everything as one Markdown file.</p></div>
+</div></div>
+<div class="g"><h3>Control</h3><div class="f">
+<div><h4>Saved sign-ins</h4><p>Save a session and load it later. Separate sessions keep their own cookies.</p></div>
+<div><h4>Limits you set</h4><p>Make a session read-only or allow only certain sites. Local network addresses are blocked by default.</p></div>
+<div><h4>Playwright and Puppeteer</h4><p>Connect existing scripts for basic browsing. Request interception and separate frames aren’t supported.</p></div>
+</div></div>
+<p class="cap">Commands and options are in the <a href="https://github.com/wazyquinin/domscape#readme">README</a>.</p>
 </div></section>
 
 <section><div class="w">
@@ -108,6 +134,7 @@ bash packaging/install.sh</pre></li>
 <li><b>Get past bot checks</b><span>Cloudflare, captchas and similar checks are reported to the agent and never bypassed.</span></li>
 <li><b>Run heavy web apps</b><span>Apps such as Excalidraw return little text. Keep a full browser as a fallback.</span></li>
 <li><b>Take true-to-life screenshots by itself</b><span>Built-in screenshots are wireframes. Photorealistic ones need Chromium.</span></li>
+<li><b>Read text in pictures reliably</b><span>Text recognition is built in, but it misread a plain English test image.</span></li>
 <li><b>Read every page fully</b><span>In our 132-page test, about 20 pages returned less than half of their visible words.</span></li>
 <li><b>Promise macOS support</b><span>Development and testing so far have been on Linux.</span></li>
 </ul>
