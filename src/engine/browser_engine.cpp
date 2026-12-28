@@ -4,6 +4,7 @@
 #include "agent_dom/compiler.hpp"
 #include "agent_dom/diff_engine.hpp"
 #include "core/memory.hpp"
+#include "core/worker_thread.hpp"
 #include "engine/form_engine.hpp"
 #include "extract/agent_tools.hpp"
 #include "extract/fast_html_extractor.hpp"
@@ -2299,10 +2300,15 @@ CaptureMarkdownResult BrowserEngine::capture_website_markdown(
       }
       std::vector<std::future<WorkerResult>> futs;
       futs.reserve(wave.size());
+      std::vector<WorkerThread> workers;
+      workers.reserve(wave.size());
       for (const auto& item : wave) {
         auto task_rt = std::make_shared<SharedJsRuntime>(cfg_.js_stack_limit_bytes);
         if (!bc_dir_copy.empty()) task_rt->set_bytecode_cache_dir(bc_dir_copy);
-        futs.push_back(std::async(std::launch::async, fetch_one, item, std::move(task_rt)));
+        std::packaged_task<WorkerResult()> task(
+            [&fetch_one, &item, rt = std::move(task_rt)] { return fetch_one(item, rt); });
+        futs.push_back(task.get_future());
+        workers.emplace_back(std::move(task));
       }
       results.reserve(futs.size());
       for (auto& f : futs) results.push_back(f.get());

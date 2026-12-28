@@ -3,6 +3,7 @@
 
 #include "agent_dom/compiler.hpp"
 #include "core/memory.hpp"
+#include "core/worker_thread.hpp"
 #include "engine/form_engine.hpp"
 #include "extract/fast_html_extractor.hpp"
 #include "net/charset.hpp"
@@ -983,7 +984,7 @@ ResearchResult BrowserEngine::research_with_options(
         const size_t hthreads =
             std::min<size_t>(hybrid_retries.size(),
                              std::min<size_t>(static_cast<size_t>(eff_concurrency), 8));
-        std::vector<std::thread> workers;
+        std::vector<WorkerThread> workers;
         workers.reserve(hthreads);
         for (size_t wi = 0; wi < hthreads; ++wi) {
           workers.emplace_back([&, token = request_stop]() {
@@ -1146,7 +1147,7 @@ ResearchResult BrowserEngine::research_with_options(
         std::condition_variable sched_cv;
         const size_t num_workers =
             std::min<size_t>(static_cast<size_t>(std::min(eff_concurrency, 32)), remaining_tasks);
-        std::vector<std::thread> workers;
+        std::vector<WorkerThread> workers;
         workers.reserve(num_workers);
         for (size_t w = 0; w < num_workers; ++w) {
           workers.emplace_back([&, token = request_stop]() {

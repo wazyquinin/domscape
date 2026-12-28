@@ -1,4 +1,5 @@
 #include "core/cancellation.hpp"
+#include "core/worker_thread.hpp"
 #include "mcp/mcp_server.hpp"
 
 #include "extract/research_extractor.hpp"
@@ -1360,7 +1361,7 @@ int McpServer::run() {
   std::deque<Job> queue;
   std::map<std::string, std::stop_source> pending;
   std::set<std::string> busy;  // lanes with a call in progress
-  std::vector<std::thread> workers;
+  std::vector<WorkerThread> workers;
   bool done = false;
   // Oldest queued call whose session has nothing running. Call with mu held.
   auto runnable = [&] {
@@ -1449,7 +1450,11 @@ int McpServer::run() {
       // One thread per session with work, so a single session never starts a second one.
       std::set<std::string> active = busy;
       for (const auto& j : queue) active.insert(j.lane);
-      while (workers.size() < std::min(active.size(), kMaxWorkers)) workers.emplace_back(work);
+      try {
+        while (workers.size() < std::min(active.size(), kMaxWorkers)) workers.emplace_back(work);
+      } catch (const std::system_error&) {
+        if (workers.empty()) throw;  // otherwise the threads already running take the call
+      }
       cv.notify_one();
     } else {
       auto reply = handle_request(msg);

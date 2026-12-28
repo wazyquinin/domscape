@@ -1,5 +1,6 @@
 """Offline regression checks for research files, monitoring, and tab lifecycle."""
 
+import contextlib
 import http.server
 import json
 import os
@@ -486,7 +487,7 @@ class RegressionTests(unittest.TestCase):
         path = self.tmp / "urls.txt"
         path.write_text(self.a + "/first\n")
         alias = self.tmp / "alias"
-        alias.hardlink_to(path)
+        os.link(path, alias)
         for dest in (path, alias):
             self.cli("research", "--urls-file", path, "--out", dest, success=False)
             self.assertEqual(path.read_text(), self.a + "/first\n")
@@ -749,6 +750,7 @@ class RegressionTests(unittest.TestCase):
                             except ssl.SSLWantReadError:
                                 conn.sendall(outgoing.read())
                                 incoming.write(conn.recv(65536))
+                        conn.sendall(outgoing.read())
                     else:
                         conn.recv(65536)
                     answer = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n" + headers + b"\r\n" + page
@@ -788,7 +790,8 @@ class RegressionTests(unittest.TestCase):
                         self.assertLess(time.monotonic() - start, 8)
                         self.assertEqual("Page text" in r.stdout, not trickle, r.stdout + r.stderr)
                         self.assertEqual("still sending after 2 s" in r.stdout + r.stderr, trickle, r.stdout + r.stderr)
-                        s.shutdown(socket.SHUT_RDWR)
+                        with contextlib.suppress(OSError):  # macOS refuses this on a listening socket
+                            s.shutdown(socket.SHUT_RDWR)
 
     def test_history_failure(self):
         call = self.mcp()

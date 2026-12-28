@@ -16,7 +16,9 @@
 #include <fstream>
 #include <limits>
 #include <zlib.h>
-#if defined(__GLIBC__)
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
 #endif
 #include <openssl/evp.h>
@@ -2237,15 +2239,20 @@ static const JSCFunctionListEntry kHostFuncs[] = {
     JS_CFUNC_DEF("__aib_add_stylesheet", 1, host_add_stylesheet),
 };
 
+// QuickJS enforces the memory limit from these sizes, so they must be real on every platform.
+size_t block_size(const void* ptr) {
+#if defined(__APPLE__)
+  return malloc_size(ptr);
+#else
+  return malloc_usable_size(const_cast<void*>(ptr));
+#endif
+}
+
 void* qjs_calloc(void* opaque, size_t count, size_t size) {
   if (!count || !size || count > (std::numeric_limits<size_t>::max() / size)) return nullptr;
   void* p = std::calloc(count, size);
   if (p) {
-#if defined(__GLIBC__)
-    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(malloc_usable_size(p), std::memory_order_relaxed);
-#else
-    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(count * size, std::memory_order_relaxed);
-#endif
+    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(block_size(p), std::memory_order_relaxed);
   }
   return p;
 }
@@ -2254,25 +2261,17 @@ void* qjs_malloc(void* opaque, size_t size) {
   if (!size) return nullptr;
   void* p = std::malloc(size);
   if (p) {
-#if defined(__GLIBC__)
-    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(malloc_usable_size(p), std::memory_order_relaxed);
-#else
-    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(size, std::memory_order_relaxed);
-#endif
+    static_cast<std::atomic<size_t>*>(opaque)->fetch_add(block_size(p), std::memory_order_relaxed);
   }
   return p;
 }
 
 void qjs_free(void* opaque, void* ptr) {
   if (!ptr) return;
-#if defined(__GLIBC__)
-  size_t sz = malloc_usable_size(ptr);
+  size_t sz = block_size(ptr);
   auto* a = static_cast<std::atomic<size_t>*>(opaque);
   size_t cur = a->load(std::memory_order_relaxed);
   a->store(cur > sz ? cur - sz : 0, std::memory_order_relaxed);
-#else
-  (void)opaque;
-#endif
   std::free(ptr);
 }
 
@@ -2282,11 +2281,10 @@ void* qjs_realloc(void* opaque, void* ptr, size_t size) {
     qjs_free(opaque, ptr);
     return nullptr;
   }
-#if defined(__GLIBC__)
-  size_t old_sz = malloc_usable_size(ptr);
+  size_t old_sz = block_size(ptr);
   void* np = std::realloc(ptr, size);
   if (np) {
-    size_t new_sz = malloc_usable_size(np);
+    size_t new_sz = block_size(np);
     auto* a = static_cast<std::atomic<size_t>*>(opaque);
     if (new_sz >= old_sz) a->fetch_add(new_sz - old_sz, std::memory_order_relaxed);
     else {
@@ -2296,19 +2294,10 @@ void* qjs_realloc(void* opaque, void* ptr, size_t size) {
     }
   }
   return np;
-#else
-  (void)opaque;
-  return std::realloc(ptr, size);
-#endif
 }
 
 size_t qjs_usable_size(const void* ptr) {
-#if defined(__GLIBC__)
-  return ptr ? malloc_usable_size(const_cast<void*>(ptr)) : 0;
-#else
-  (void)ptr;
-  return 0;
-#endif
+  return block_size(ptr);
 }
 
 const JSMallocFunctions kTrackedMallocFuncs = {
