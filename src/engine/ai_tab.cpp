@@ -2306,6 +2306,69 @@ void AiTab::compile_into_doc(AgentDocument& doc,
   }
 }
 
+void AiTab::link_footnotes(AgentDocument& doc) const {
+  auto is_note_link = [&](const AgentNode& link, std::string_view target) {
+    auto numbered = [&](std::string_view prefix) {
+      return target.starts_with(prefix) && target.size() > prefix.size() &&
+             !std::isalpha(static_cast<unsigned char>(target[prefix.size()]));
+    };
+    if (target.starts_with("footnote") || target.starts_with("endnote") || numbered("fn")) return true;
+    uint32_t id = link.binding.dom_node_id;
+    for (int depth = 0; id != 0 && depth < 3; ++depth, id = dom_.node(id)->parent) {
+      const DomNode* n = dom_.node(id);
+      if (n->tag == "sup" || n->get_attr_view("role") == "doc-noteref") return true;
+    }
+    return false;
+  };
+
+  std::unordered_map<std::string, Footnote> by_target;
+  for (uint32_t i = 1; i < doc.nodes.size(); ++i) {
+    const AgentNode& n = doc.nodes[i];
+    if (n.role != AgentRole::Link || !n.binding.frame_id.empty() || n.binding.dom_node_id == 0) continue;
+    std::string_view href = dom_.node(n.binding.dom_node_id)->get_attr_view("href");
+    if (href.size() < 2 || href[0] != '#' || !is_note_link(n, href.substr(1))) continue;
+    by_target.try_emplace(std::string(href.substr(1)), Footnote{.link = i});
+  }
+  if (by_target.empty()) return;
+
+  std::unordered_map<uint32_t, Footnote*> by_block;
+  for (uint32_t id = 1; id < dom_.node_count(); ++id) {
+    const DomNode* n = dom_.node(id);
+    if (!n || n->type != DomNodeType::Element) continue;
+    std::string_view attr = n->get_attr_view("id");
+    if (attr.empty()) continue;
+    auto it = by_target.find(std::string(attr));
+    if (it == by_target.end() || !dom_.is_connected(id)) continue;
+    // The id is often on a marker inside the note, so take the block around it.
+    uint32_t block = id;
+    while (n && (n->tag == "a" || n->tag == "sup" || n->tag == "span" || n->tag == "b" ||
+                 n->tag == "strong" || n->tag == "em" || n->tag == "i" || n->tag == "small")) {
+      block = n->parent;
+      n = dom_.node(block);
+    }
+    if (n && n->type == DomNodeType::Element && n->tag != "body" && n->tag != "footer" && n->tag != "main") {
+      by_block.try_emplace(block, &it->second);
+    }
+  }
+
+  for (uint32_t i = 1; i < doc.nodes.size() && !by_block.empty(); ++i) {
+    const AgentNode& n = doc.nodes[i];
+    if (!n.binding.frame_id.empty()) continue;
+    for (uint32_t id = n.binding.dom_node_id; id != 0; id = dom_.node(id)->parent) {
+      auto it = by_block.find(id);
+      if (it == by_block.end()) continue;
+      if (it->second->first == 0) it->second->first = i;
+      it->second->last = i;
+      break;
+    }
+  }
+  for (const auto& [target, note] : by_target) {
+    if (note.first != 0) doc.footnotes.push_back(note);
+  }
+  std::sort(doc.footnotes.begin(), doc.footnotes.end(),
+            [](const Footnote& a, const Footnote& b) { return a.link < b.link; });
+}
+
 void AiTab::rebuild_document(double elapsed_ms) {
   AgentDocument doc;
   doc.url = url_.href;
@@ -2457,6 +2520,7 @@ void AiTab::rebuild_document(double elapsed_ms) {
     doc.nodes.push_back(std::move(an));
   }
 
+  link_footnotes(doc);
   AgentDomCompiler::finalize_document(doc);
   current_doc_ = std::move(doc);
   current_doc_version_ = dom_.version();
@@ -3701,7 +3765,7 @@ TabActionOutcome AiTab::handle_paginate(const ActionRequest& req) {
         if (seen_links.insert(lk).second) all_links.push_back(lk);
       }
     } else {
-      auto r = AgentDomCompiler::render_clean_markdown(tab.current_doc());
+      auto r = AgentDomCompiler::render_clean_markdown(tab.current_doc(), {.include_nav = req.include_nav});
       md_oss << "## Page " << pages_fetched << ": "
              << (tab.current_doc().title.empty() ? tab.url().href : tab.current_doc().title)
              << "\nSource: " << tab.url().href << "\n\n" << r << "\n\n";

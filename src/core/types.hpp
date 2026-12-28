@@ -425,6 +425,7 @@ struct ExtractOptions {
   std::string output_path;  // optional destination file path for saving complete output
   std::string schema_json;  // optional JSON schema for ExtractFormat::Schema
   int follow_next = 0;      // optional pagination follow count for CLI extract
+  bool include_nav = false; // markdown/text: keep menus and the page footer
 };
 
 struct ResearchOptions {
@@ -525,6 +526,7 @@ struct ActionRequest {
   bool accept_dialogs = false;  // answer OK to confirm()/prompt() during this action
   int max_pages = 5;
   std::string paginate_format = "markdown";
+  bool include_nav = false;
   std::string schema_json;
   int wait_ms = 250;
   int max_tokens = 2000;

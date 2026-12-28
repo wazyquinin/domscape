@@ -34,7 +34,8 @@ class AgentDomCompiler {
 
   static RenderOutput render_markdown(const AgentDocument& doc,
                                       int max_tokens = 2000,
-                                      int offset = 0);
+                                      int offset = 0,
+                                      bool include_nav = false);
 
   // Clean, untruncated standalone GFM Markdown (no @eN refs, no untrusted fences).
   static std::string render_clean_markdown(const AgentDocument& doc,
@@ -45,7 +46,8 @@ class AgentDomCompiler {
                                      int max_tokens = 2000,
                                      int offset = 0,
                                      std::string_view query_filter = {},
-                                     std::string_view role_filter = {});
+                                     std::string_view role_filter = {},
+                                     bool include_nav = false);
 
   static RenderOutput render_filtered(const AgentDocument& doc,
                                       std::string_view query,

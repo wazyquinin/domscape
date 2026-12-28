@@ -692,9 +692,9 @@ ExtractResult BrowserEngine::extract_raw(const TabId& tab_id, const ExtractOptio
     };
     std::string title = doc.title.empty() ? doc.url : doc.title;
     const auto& sd = entry->tab->structured_data();
-    std::string md_body = (opts.selector.empty() && sd.gh_blob.has_value() && !sd.gh_blob->code.empty())
+    std::string md_body = (opts.selector.empty() && !opts.include_nav && sd.gh_blob.has_value() && !sd.gh_blob->code.empty())
                               ? format_github_blob_markdown(*sd.gh_blob)
-                              : AgentDomCompiler::render_clean_markdown(doc);
+                              : AgentDomCompiler::render_clean_markdown(doc, {.include_nav = opts.include_nav});
     std::string full;
     full.reserve(md_body.size() + 256);
     full += "---\n";
@@ -910,7 +910,7 @@ ExtractResult BrowserEngine::extract_raw(const TabId& tab_id, const ExtractOptio
   const AgentDocument& doc = scoped ? *scoped : root_doc;
   const auto& sd_ext = entry->tab->structured_data();
   if (!save_file && opts.format == ExtractFormat::Markdown &&
-      opts.selector.empty() && opts.query.empty() && opts.role.empty() &&
+      opts.selector.empty() && opts.query.empty() && opts.role.empty() && !opts.include_nav &&
       sd_ext.gh_blob.has_value() && !sd_ext.gh_blob->code.empty()) {
     std::string hdr = "[extract:markdown] (" + root_doc.url + ") [platform:github_blob]";
     auto r = AgentDomCompiler::render_fenced_text(hdr, format_github_blob_markdown(*sd_ext.gh_blob),
@@ -921,7 +921,8 @@ ExtractResult BrowserEngine::extract_raw(const TabId& tab_id, const ExtractOptio
     out.next_offset = r.next_offset;
     return out;
   }
-  auto r = AgentDomCompiler::render_extract(doc, opts.format, budget, opts.offset, opts.query, opts.role);
+  auto r = AgentDomCompiler::render_extract(doc, opts.format, budget, opts.offset, opts.query, opts.role,
+                                            opts.include_nav);
   if (save_file) return finish_save(r.text);
   out.content = std::move(r.text);
   out.est_tokens = r.est_tokens;

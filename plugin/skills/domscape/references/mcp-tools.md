@@ -22,7 +22,7 @@ Actions (`tab_id`, `action` required): `click`, `type`, `select`, `check`, `pres
 
 ## 4. `browser_extract`
 Formats (`tab_id` required): `markdown`, `text`, `links`, `tables`, `forms`, `structured`, `social`, `transcript`, `outline`, `code`, `media` (includes `drm_protected`, `drm_systems`, `encryption_scheme`, `pcm_summary`, `ocr_used`), `network`, `console`, `schema`, `apis`.
-- Key options: `schema` (for `format="schema"`), `selector`, `query`, `role`, `lang`, `include_timestamps`, `json`, `output_path` (untruncated save), `max_tokens`, `offset`.
+- Key options: `schema` (for `format="schema"`), `selector`, `query`, `role`, `lang`, `include_timestamps`, `json`, `include_nav` (keep menus and the footer in markdown/text), `output_path` (untruncated save), `max_tokens`, `offset`.
 
 ## 5. `browser_tabs`
 Actions (`action` required): `list`, `close`, `close_session`, `research`, `capture_markdown`, `export_session`, `import_session`, `save_session_file`, `load_session_file`, `interactive_login`, `set_headers`, `set_cookies`, `set_policy`, `query_corpus`, `monitor_diff`, `network_log`.

@@ -297,6 +297,72 @@ void append_inline_token(std::string& buf, std::string_view tok) {
   buf.append(tok.data(), tok.size());
 }
 
+void collect_note_text(const AgentDocument& doc, uint32_t idx, std::string& out) {
+  const AgentNode& n = doc.nodes[idx];
+  if (n.role == AgentRole::Media) return;
+  if (!n.name.empty() && !is_landmark(n.role)) {
+    append_inline_token(out, SecurityPolicy::sanitize_untrusted_text(n.name, true));
+    return;
+  }
+  for (uint32_t c : n.children) collect_note_text(doc, c, out);
+}
+
+// Footnotes that the shown text links to but that sit in a part left out, such as the page footer.
+std::vector<std::string> left_out_footnotes(const AgentDocument& doc, uint32_t root, bool skip_chrome) {
+  constexpr size_t kMaxNoteBytes = 500;
+  constexpr size_t kMaxTotalBytes = 8000;
+  auto is_shown = [&](uint32_t idx) {
+    for (; idx != root; idx = doc.nodes[idx].parent) {
+      if (idx == 0) return false;
+      const AgentRole role = doc.nodes[idx].role;
+      if (skip_chrome && (role == AgentRole::Nav || role == AgentRole::Footer)) return false;
+    }
+    return true;
+  };
+
+  std::vector<std::string> out;
+  size_t total = 0;
+  size_t dropped = 0;
+  for (const Footnote& note : doc.footnotes) {
+    if (!is_shown(note.link) || is_shown(note.first)) continue;
+    std::string text;
+    for (uint32_t i = note.first; i <= note.last; ++i) {
+      const uint32_t parent = doc.nodes[i].parent;
+      if (parent < note.first || parent > note.last) collect_note_text(doc, i, text);
+    }
+    if (text.empty()) continue;
+    if (total >= kMaxTotalBytes) {
+      ++dropped;
+      continue;
+    }
+    if (text.size() > kMaxNoteBytes) {
+      size_t cut = kMaxNoteBytes;
+      while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;
+      const size_t rest = text.size() - cut;
+      text.resize(cut);
+      text += "... [cut, " + std::to_string(rest) + " more bytes; use include_nav for all of it]";
+    }
+    std::string label = SecurityPolicy::sanitize_untrusted_text(doc.nodes[note.link].name, true);
+    if (!label.empty()) text = label + ": " + text;
+    total += text.size();
+    out.push_back(std::move(text));
+  }
+  if (dropped > 0) {
+    out.push_back("[" + std::to_string(dropped) + " more footnotes left out; use include_nav for all of them]");
+  }
+  return out;
+}
+
+void append_footnotes(const AgentDocument& doc,
+                      uint32_t root,
+                      bool skip_chrome,
+                      std::vector<std::string>& lines) {
+  auto notes = left_out_footnotes(doc, root, skip_chrome);
+  if (notes.empty()) return;
+  lines.insert(lines.end(), {"", "## Footnotes", ""});
+  for (auto& note : notes) lines.push_back("- " + std::move(note));
+}
+
 void emit_markdown_lines(const AgentDocument& doc,
                          uint32_t idx,
                          bool skip_chrome,
@@ -586,7 +652,8 @@ RenderOutput AgentDomCompiler::render_interactive(const AgentDocument& doc,
 
 RenderOutput AgentDomCompiler::render_markdown(const AgentDocument& doc,
                                                int max_tokens,
-                                               int offset) {
+                                               int offset,
+                                               bool include_nav) {
   std::ostringstream hdr;
   hdr << "[page:markdown] " << SecurityPolicy::sanitize_untrusted_text(doc.title, true)
       << " (" << doc.url << ") [tier:" << doc.tier_used
@@ -595,9 +662,11 @@ RenderOutput AgentDomCompiler::render_markdown(const AgentDocument& doc,
   if (!doc.access_status.empty()) hdr << " access:" << doc.access_status;
   hdr << "]\n[untrusted_web_content]";
 
-  uint32_t root = pick_main_root(doc);
+  uint32_t root = include_nav ? 0 : pick_main_root(doc);
+  const bool skip_chrome = root == 0 && !include_nav;
   std::vector<std::string> lines;
-  emit_markdown_lines(doc, root, /*skip_chrome=*/(root == 0), lines);
+  emit_markdown_lines(doc, root, skip_chrome, lines);
+  append_footnotes(doc, root, skip_chrome, lines);
   return paginate_lines(hdr.str(), lines, max_tokens, offset);
 }
 
@@ -754,9 +823,10 @@ RenderOutput AgentDomCompiler::render_extract(const AgentDocument& doc,
                                               int max_tokens,
                                               int offset,
                                               std::string_view query_filter,
-                                              std::string_view role_filter) {
+                                              std::string_view role_filter,
+                                              bool include_nav) {
   if (format == ExtractFormat::Markdown && query_filter.empty() && role_filter.empty()) {
-    return render_markdown(doc, max_tokens, offset);
+    return render_markdown(doc, max_tokens, offset, include_nav);
   }
   if (format == ExtractFormat::Outline) {
     return render_outline(doc, max_tokens, offset);
@@ -770,25 +840,26 @@ RenderOutput AgentDomCompiler::render_extract(const AgentDocument& doc,
   };
   std::string q_lc = to_lc(query_filter);
 
+  const uint32_t root = include_nav ? 0 : pick_main_root(doc);
+  const bool skip_chrome = root == 0 && !include_nav;
   std::vector<std::string> lines;
   std::string hdr = "[extract:" + extract_format_to_string(format) + "] (" + doc.url +
                     ")\n[untrusted_web_content]";
 
   if (format == ExtractFormat::Markdown) {
-    uint32_t root = pick_main_root(doc);
     std::vector<std::string> all_lines;
-    emit_markdown_lines(doc, root, /*skip_chrome=*/(root == 0), all_lines);
+    emit_markdown_lines(doc, root, skip_chrome, all_lines);
+    append_footnotes(doc, root, skip_chrome, all_lines);
     for (auto& ln : all_lines) {
       if (q_lc.empty() || to_lc(ln).find(q_lc) != std::string::npos) {
         lines.push_back(std::move(ln));
       }
     }
   } else if (format == ExtractFormat::Text) {
-    uint32_t root = pick_main_root(doc);
     std::function<void(uint32_t)> walk = [&](uint32_t idx) {
       if (idx >= doc.nodes.size()) return;
       const auto& n = doc.nodes[idx];
-      if (root == 0 && (n.role == AgentRole::Nav || n.role == AgentRole::Footer)) return;
+      if (skip_chrome && (n.role == AgentRole::Nav || n.role == AgentRole::Footer)) return;
       if (n.role == AgentRole::CodeBlock) {
         std::string code = SecurityPolicy::sanitize_untrusted_text(n.name, false);
         size_t pos = 0;
@@ -837,6 +908,9 @@ RenderOutput AgentDomCompiler::render_extract(const AgentDocument& doc,
       for (uint32_t c : n.children) walk(c);
     };
     walk(root);
+    for (auto& note : left_out_footnotes(doc, root, skip_chrome)) {
+      if (q_lc.empty() || to_lc(note).find(q_lc) != std::string::npos) lines.push_back(std::move(note));
+    }
   } else if (format == ExtractFormat::Links) {
     for (const auto& n : doc.nodes) {
       if (n.role == AgentRole::Link && !n.href.empty()) {
@@ -1235,6 +1309,7 @@ std::string AgentDomCompiler::render_clean_markdown(const AgentDocument& doc,
   auto run_pass = [&](uint32_t root, bool skip_chrome) {
     std::vector<std::string> lines;
     emit_clean_markdown_lines(doc, root, skip_chrome, opts, lines, nullptr);
+    if (!opts.include_nav) append_footnotes(doc, root, skip_chrome, lines);
     return join_clean_lines(lines);
   };
 

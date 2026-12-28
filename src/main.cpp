@@ -133,7 +133,7 @@ aib::BrowserConfig parse_common_flags(int argc, char** argv, int start_idx) {
 constexpr const char* kCliUsage =
     "Usage:\n"
     "  domscape cli open <url> [--mode interactive|markdown|forms|outline|structured|social|transcript] [--js auto|always|never] [--allow-localhost]\n"
-    "  domscape cli extract <url> [--format markdown|text|links|tables|forms|structured|social|transcript|outline|code|media|network|console] [--selector CSS] [--query Q] [--lang en] [--json] [--out FILE] [--allow-localhost]\n"
+    "  domscape cli extract <url> [--format markdown|text|links|tables|forms|structured|social|transcript|outline|code|media|network|console] [--selector CSS] [--query Q] [--lang en] [--json] [--include-nav] [--out FILE] [--allow-localhost]\n"
     "  domscape cli capture <url> [--out FILE] [--max-pages N] [--max-depth N] [--path-prefix PREFIX] [--concurrency N] [--js auto|never|always] [--fast] [--timeout-ms MS] [--respect-robots] [--include-nav] [--include-images] [--no-sitemap] [--selector CSS] [--max-bytes N] [--allow-localhost]\n"
     "  domscape cli research [url1 url2 ...] [--urls-file FILE|-] [--out FILE] [--out-format jsonl|markdown] [--format social|markdown|structured|transcript|forms|text|links] [--js auto|never|always] [--fast] [--hybrid] [--cache-dir DIR] [--skip-external-styles] [--concurrency N] [--max-per-host N] [--timeout-ms MS] [--query Q] [--top-k N] [--per-url-tokens N] [--resume] [--no-dedup] [--dedup-content] [--snippet-only] [--respect-robots] [--lang en] [--allow-localhost]\n"
     "  domscape cli query --corpus FILE --query Q [--top-k N]\n"
@@ -429,6 +429,8 @@ int run_cli(int argc, char** argv) {
       ex_opts.lang = open_opts.lang;
     } else if (a == "--json") {
       ex_opts.json_output = true;
+    } else if (a == "--include-nav") {
+      ex_opts.include_nav = true;
     } else if (common_flag_takes_value(a)) {
       ++i;
     } else if (!a.starts_with("--")) {
@@ -470,6 +472,7 @@ int run_cli(int argc, char** argv) {
       preq.action = "paginate";
       preq.max_pages = ex_opts.follow_next;
       preq.paginate_format = aib::extract_format_to_string(ex_opts.format);
+      preq.include_nav = ex_opts.include_nav;
       preq.schema_json = ex_opts.schema_json;
       preq.max_tokens = ex_opts.output_path.empty() ? cfg.default_max_tokens : 2000000;
       auto pr = engine.act(snap.tab_id, preq);

@@ -138,6 +138,13 @@ struct AgentNode {
   uint32_t parent = 0;
 };
 
+// A footnote link and the nodes that hold its text.
+struct Footnote {
+  uint32_t link = 0;
+  uint32_t first = 0;
+  uint32_t last = 0;
+};
+
 struct AgentDocument {
   std::string url;
   std::string title;
@@ -149,6 +156,7 @@ struct AgentDocument {
   int pending_network = 0;
   double elapsed_ms = 0;
   std::vector<AgentNode> nodes;  // node 0 is root Page node
+  std::vector<Footnote> footnotes;
   std::unordered_map<RefId, uint32_t> ref_to_index;
 
   const AgentNode* find_ref(RefId ref) const {
@@ -163,6 +171,7 @@ struct AgentDocument {
       n.options.shrink_to_fit();
     }
     nodes.shrink_to_fit();
+    footnotes.shrink_to_fit();
   }
 };
 

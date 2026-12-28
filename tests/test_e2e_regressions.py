@@ -119,6 +119,16 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path == "/footnotes":
+            body = (b"<title>Phones</title><main><h1>Phones on sale</h1><p>From $1199"
+                    b"<a href='#footnote-1'>Footnote 1</a></p></main><footer><p id='footnote-1'>Needs a trade-in."
+                    b"</p><p>Copyright line</p></footer>")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith("/shell"):
             self.app_shell()
             return
@@ -622,6 +632,21 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(res["meta"]["security"]["stylesheets_skipped"], 1)
         res = call("browser_open", {"url": self.a + "/stable", "tab_id": tab})
         self.assertNotIn("stylesheets", res["content"][0]["text"])
+
+    def test_footnotes_and_include_nav(self):
+        url, file = self.a + "/footnotes", self.tmp / "page.md"
+        call = self.mcp()
+        tab = call("browser_open", {"url": url})["meta"]["tab_id"]
+        for fmt in ("markdown", "text"):
+            for flag in (False, True):
+                with self.subTest(fmt=fmt, include_nav=flag):
+                    args = ("extract", url, "--format", fmt, *(["--include-nav"] if flag else []))
+                    self.cli(*args, "--out", file)
+                    res = call("browser_extract", {"tab_id": tab, "format": fmt, "include_nav": flag})
+                    for out in (self.cli(*args), file.read_text(), res["content"][0]["text"]):
+                        self.assertEqual(out.count("Needs a trade-in."), 1, out)
+                        self.assertEqual("Footnote 1: Needs" in out, not flag, out)
+                        self.assertEqual("Copyright line" in out, flag, out)
 
     def test_text_that_used_to_go_missing(self):
         for name, want, unwanted in (("nav-role", "Article title", "Menu entry"),

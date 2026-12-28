@@ -97,6 +97,8 @@ class AiTab {
                       JsValueKind* kind = nullptr);
 
   void rebuild_document(double elapsed_ms = 0);
+  // Finds notes that the text links to, so they can be shown when their part of the page is left out.
+  void link_footnotes(AgentDocument& doc) const;
   AgentDocument compile_scoped_document(std::string_view selector) const;
 
   const AgentDocument& current_doc() const { return current_doc_; }
