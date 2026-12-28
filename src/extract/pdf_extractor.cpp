@@ -1375,6 +1375,7 @@ bool run_cmd_capture_stdout(const std::vector<std::string>& args,
   size_t write_off = 0;
   bool write_open = (in_pipe[1] >= 0);
   bool read_open = true;
+  bool saw_eof = false;
   out_text.clear();
   auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::max(100, timeout_ms));
   char buf[16384];
@@ -1423,6 +1424,7 @@ bool run_cmd_capture_stdout(const std::vector<std::string>& args,
       } else if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
         ::close(out_pipe[0]);
         read_open = false;
+        saw_eof = true;
       }
     }
   }
@@ -1431,6 +1433,11 @@ bool run_cmd_capture_stdout(const std::vector<std::string>& args,
 
   int status = 0;
   pid_t wr = ::waitpid(pid, &status, WNOHANG);
+  // Output can close just before the exit code is available. Wait for it, so a failed command's output is not used.
+  while (wr == 0 && saw_eof && std::chrono::steady_clock::now() < deadline) {
+    ::poll(nullptr, 0, 1);
+    wr = ::waitpid(pid, &status, WNOHANG);
+  }
   if (wr == 0) {
     ::kill(pid, SIGKILL);
     ::waitpid(pid, &status, 0);

@@ -3885,6 +3885,27 @@ void test_phase3_pdf_media_and_fort_knox_v2() {
               sr1.text.find("OCR Scanned Invoice Total 4200") != std::string::npos,
           "PdfExtractor invokes bounded DOMSCAPE_OCR_CMD hook without shell",
           sr1.ok ? sr1.text : sr1.error);
+
+    // pdftotext can close its output before it fails. That output must not become the page text.
+    char fake_dir[] = "/tmp/domscape-fake-XXXXXX";
+    if (::mkdtemp(fake_dir)) {
+      std::string fake = std::string(fake_dir) + "/pdftotext";
+      {
+        std::ofstream f(fake);
+        f << "#!/bin/sh\necho \"partial output from a failed command\"\nexec >&-\n/bin/sleep 0.2\nexit 1\n";
+      }
+      ::chmod(fake.c_str(), 0755);
+      const char* old_path = std::getenv("PATH");
+      std::string saved_path = old_path ? old_path : "";
+      setenv("PATH", fake_dir, 1);
+      auto sr2 = PdfExtractor::extract(scanned_pdf, 500, "https://example.com/scan.pdf");
+      if (old_path) setenv("PATH", saved_path.c_str(), 1);
+      else unsetenv("PATH");
+      std::remove(fake.c_str());
+      ::rmdir(fake_dir);
+      check(sr2.is_scanned && sr2.text.find("partial output") == std::string::npos,
+            "PdfExtractor ignores output from a failed pdftotext", sr2.text);
+    }
   }
 
   // 3) Pure-C++ MediaInspector (PNG, JPEG, WebP, GIF, SVG + Fort Knox)
