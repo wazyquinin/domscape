@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DOMScape: a small browser for AI agents</title>
-<meta name="description" content="An open-source C++ browser for AI agents. It reads web pages over MCP without Chrome, removes hidden text and used 11 to 28 MB of RAM per page in our tests.">
+<meta name="description" content="An open-source C++ browser for AI agents. It reads web pages over MCP without Chrome, removes hidden text and used 5 to 29 MB of RAM per page in our tests.">
 <link rel="icon" href="logo.svg">
 <style>
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -27,15 +27,17 @@ mark{background:#ff7a7022;color:var(--bad);box-decoration-break:clone;-webkit-bo
 .g{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:26px 0;border-top:1px solid var(--line)}.two+.g{margin-top:40px}.g h3{font-size:19px;line-height:1.4}.g small{display:block;font-size:15px;font-weight:400;color:var(--dim)}
 .r{display:grid;grid-template-columns:104px minmax(0,1fr) 72px 48px;gap:14px;align-items:center;font-size:15px;line-height:30px;color:var(--dim);font-variant-numeric:tabular-nums}.r i{display:block;height:10px}.r u{display:block;height:100%;min-width:3px;border-radius:2px;background:#4b4b54}.r b,.r em{font:inherit;text-align:right}.r.d{color:var(--ink);font-weight:600}.r.d u{background:var(--cy)}
 .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(20px,3vw,40px)}.f h4{font-size:17px;font-weight:600;line-height:1.4;margin:0 0 6px}.f p{font-size:16px;line-height:1.55}.go+.g,h2+.g{margin-top:40px}
+.b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,64px);margin-top:40px}.b>div{border-top:1px solid var(--line);padding:22px 0 26px}.b h3{font-size:19px;line-height:1.4}.b small{font-size:15px;font-weight:400;color:var(--dim);margin-left:10px}.b .r{grid-template-columns:92px minmax(0,1fr) 62px 42px 46px;gap:10px}.b .k{font-size:14px;line-height:24px}.cap+.g{margin-top:44px}
 .st{list-style:none;padding:0;margin:40px 0 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.st li{border:1px solid var(--line);border-radius:12px;background:var(--up);padding:10px 20px 20px}.h{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
 button{font:500 15px Geist,system-ui,sans-serif;color:var(--dim);background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer}button:hover{color:var(--ink)}
 .lim{list-style:none;padding:0;margin:40px 0 0}.lim li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:4px clamp(16px,4vw,56px);padding:18px 0;border-top:1px solid var(--line);color:var(--dim)}.lim b{font-weight:500;color:var(--ink)}
 footer{border-top:1px solid var(--line);font-size:15px;color:var(--dim)}footer .w{display:flex;flex-wrap:wrap;gap:0 26px;padding-block:22px}footer a,footer span{padding:8px 0}
-@media(max-width:780px){.pair,.two,.g,.f,.st,.lim li{grid-template-columns:minmax(0,1fr)}.pair>div+div{border-left:0;border-top:1px solid var(--line)}.g{gap:12px}.r{grid-template-columns:88px minmax(0,1fr) 62px 40px;gap:10px}.hero p{font-size:18px}}
+@media(max-width:480px){header a{margin-left:8px;font-size:15px}header a[href="#install"]{display:none}header img{display:none}}
+@media(max-width:780px){.pair,.two,.g,.f,.b,.st,.lim li{grid-template-columns:minmax(0,1fr)}.pair>div+div{border-left:0;border-top:1px solid var(--line)}.g{gap:12px}.r{grid-template-columns:88px minmax(0,1fr) 62px 40px;gap:10px}.hero p{font-size:18px}}
 </style>
 </head>
 <body>
-<header><div class="w"><img src="logo.svg" alt=""><span>DOMScape</span><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/wazyquinin/domscape">GitHub</a></div></header>
+<header><div class="w"><img src="logo.svg" alt=""><span>DOMScape</span><a href="#features">Features</a><a href="#benchmarks">Benchmarks</a><a href="#install">Install</a><a href="https://github.com/wazyquinin/domscape">GitHub</a></div></header>
 <main>
 <section class="hero"><div class="w">
 <h1>A small browser for AI agents</h1>
@@ -80,13 +82,26 @@ Upgrade with your package manager as usual.
 <p class="cap">Commands and options are in the <a href="https://github.com/wazyquinin/domscape#readme">README</a>.</p>
 </div></section>
 
-<section><div class="w">
-<div class="two"><h2>11 to 28 MB of RAM per page. Chrome used 361 to 433.</h2>
-<p>Speed depends on the page. DOMScape was the quickest of the three on GitHub and the slowest on Apple.</p></div>
-<div class="g"><h3>GitHub<small>microsoft/vscode</small></h3><div><div class="r d"><span>DOMScape</span><i><u style="width:3.0%"></u></i><b>13 MB</b><em>0.9 s</em></div><div class="r"><span>Lightpanda</span><i><u style="width:16.2%"></u></i><b>70 MB</b><em>1.5 s</em></div><div class="r"><span>Chrome</span><i><u style="width:100.0%"></u></i><b>433 MB</b><em>1.9 s</em></div></div></div>
-<div class="g"><h3>Wikipedia<small>Web browser article</small></h3><div><div class="r d"><span>DOMScape</span><i><u style="width:2.5%"></u></i><b>11 MB</b><em>1.7 s</em></div><div class="r"><span>Lightpanda</span><i><u style="width:7.4%"></u></i><b>32 MB</b><em>2.0 s</em></div><div class="r"><span>Chrome</span><i><u style="width:83.4%"></u></i><b>361 MB</b><em>1.1 s</em></div></div></div>
-<div class="g"><h3>Apple<small>iPhone page</small></h3><div><div class="r d"><span>DOMScape</span><i><u style="width:6.5%"></u></i><b>28 MB</b><em>3.4 s</em></div><div class="r"><span>Lightpanda</span><i><u style="width:11.1%"></u></i><b>48 MB</b><em>1.0 s</em></div><div class="r"><span>Chrome</span><i><u style="width:95.2%"></u></i><b>412 MB</b><em>2.0 s</em></div></div></div>
-<p class="cap">Peak memory, and time until the text was ready. Median of five cold runs on one Linux laptop, 28 December 2026, with Lightpanda 1.0.11 and Chrome 159. Memory is PSS across every browser process. Chrome’s time ends when the visible text stopped changing; the others’ ends when the command finished. Each tool returns a different amount of text, and a browser that is already open would start faster.</p>
+<section id="benchmarks"><div class="w">
+<div class="two"><h2>5 to 29 MB of RAM per page. Chrome used 291 to 541.</h2>
+<p>It isn’t always faster or more complete. Chrome had the text sooner on five of these eight pages, and Lightpanda found more of the text on seven.</p></div>
+<div class="b">
+<div><h3>GitHub<small>microsoft/vscode</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:2.4%"></u></i><b>13 MB</b><em>1.2 s</em><em>61%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:11.7%"></u></i><b>64 MB</b><em>1.4 s</em><em>68%</em></div><div class="r"><span>Chrome</span><i><u style="width:77.5%"></u></i><b>419 MB</b><em>1.3 s</em><em>100%</em></div></div>
+<div><h3>Wikipedia<small>Web browser article</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:1.7%"></u></i><b>9 MB</b><em>1.4 s</em><em>95%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:5.9%"></u></i><b>32 MB</b><em>1.8 s</em><em>99%</em></div><div class="r"><span>Chrome</span><i><u style="width:65.0%"></u></i><b>352 MB</b><em>0.9 s</em><em>100%</em></div></div>
+<div><h3>Hacker News<small>Front page</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:1.2%"></u></i><b>7 MB</b><em>1.6 s</em><em>100%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:3.6%"></u></i><b>20 MB</b><em>1.3 s</em><em>99%</em></div><div class="r"><span>Chrome</span><i><u style="width:53.7%"></u></i><b>291 MB</b><em>1.2 s</em><em>100%</em></div></div>
+<div><h3>BBC News<small>Front page</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:1.0%"></u></i><b>5 MB</b><em>0.1 s</em><em>93%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:26.4%"></u></i><b>143 MB</b><em>1.9 s</em><em>100%</em></div><div class="r"><span>Chrome</span><i><u style="width:93.8%"></u></i><b>508 MB</b><em>0.9 s</em><em>100%</em></div></div>
+<div><h3>MDN<small>JavaScript Array page</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:1.6%"></u></i><b>9 MB</b><em>0.2 s</em><em>94%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:8.9%"></u></i><b>48 MB</b><em>0.2 s</em><em>100%</em></div><div class="r"><span>Chrome</span><i><u style="width:70.0%"></u></i><b>379 MB</b><em>0.5 s</em><em>100%</em></div></div>
+<div><h3>Python docs<small>Tutorial introduction</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:2.1%"></u></i><b>11 MB</b><em>1.2 s</em><em>89%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:4.3%"></u></i><b>23 MB</b><em>0.1 s</em><em>96%</em></div><div class="r"><span>Chrome</span><i><u style="width:56.6%"></u></i><b>306 MB</b><em>0.4 s</em><em>100%</em></div></div>
+<div><h3>NASA<small>Home page</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:3.4%"></u></i><b>19 MB</b><em>2.4 s</em><em>75%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:11.3%"></u></i><b>61 MB</b><em>1.1 s</em><em>100%</em></div><div class="r"><span>Chrome</span><i><u style="width:100.0%"></u></i><b>541 MB</b><em>2.0 s</em><em>100%</em></div></div>
+<div><h3>Apple<small>iPhone page</small></h3><div class="r k"><span></span><i></i><b>RAM</b><em>Time</em><em>Text</em></div><div class="r d"><span>DOMScape</span><i><u style="width:5.3%"></u></i><b>29 MB</b><em>3.5 s</em><em>27%</em></div><div class="r"><span>Lightpanda</span><i><u style="width:8.1%"></u></i><b>44 MB</b><em>1.1 s</em><em>98%</em></div><div class="r"><span>Chrome</span><i><u style="width:74.6%"></u></i><b>404 MB</b><em>1.5 s</em><em>100%</em></div></div>
+</div>
+<p class="cap">Text is the share of distinct words in Chrome’s visible text that each tool also returned. On Apple’s page, DOMScape left out the long financing and legal notes at the bottom, which hold most of the words.</p>
+<div class="g"><h3>Bulk and idle</h3><div class="f">
+<div><h4>10,000 pages in 0.4 s</h4><p>17 MB peak, reading small pages from a server on the same machine.</p></div>
+<div><h4>100,000 pages in 4.3 s</h4><p>28 MB peak, same test. Real sites are limited by the network.</p></div>
+<div><h4>7 MB when idle</h4><p>The MCP server with no pages open.</p></div>
+</div></div>
+<p class="cap">Medians of five runs per page (three for bulk), each in a new process, on one Linux laptop with a Ryzen AI 7 350, 28 December 2026. DOMScape 0.8.0, Lightpanda 1.0.11, Chrome 159. Page memory is peak PSS across every browser process; bulk and idle are resident memory. Chrome’s time ends when the visible text stopped changing; the others’ ends when the command finished. <a href="https://github.com/wazyquinin/domscape/tree/main/bench/pages">Script and raw results</a>.</p>
 </div></section>
 
 <section><div class="w">

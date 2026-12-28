@@ -129,32 +129,37 @@ NODE_PATH="$tmp/node_modules" python3 tests/compat/check.py "$tmp/check-chromedp
 
 ## Performance
 
+### Public pages
+
+| Page | DOMScape | Lightpanda | Chrome |
+| --- | ---: | ---: | ---: |
+| GitHub, microsoft/vscode | 13 MB, 1.2 s, 61% | 64 MB, 1.4 s, 68% | 419 MB, 1.3 s, 100% |
+| Wikipedia, Web browser article | 9 MB, 1.4 s, 95% | 32 MB, 1.8 s, 99% | 352 MB, 0.9 s, 100% |
+| Hacker News, Front page | 7 MB, 1.6 s, 100% | 20 MB, 1.3 s, 99% | 291 MB, 1.2 s, 100% |
+| BBC News, Front page | 5 MB, 0.1 s, 93% | 143 MB, 1.9 s, 100% | 508 MB, 0.9 s, 100% |
+| MDN, JavaScript Array page | 9 MB, 0.2 s, 94% | 48 MB, 0.2 s, 100% | 379 MB, 0.5 s, 100% |
+| Python docs, Tutorial introduction | 11 MB, 1.2 s, 89% | 23 MB, 0.1 s, 96% | 306 MB, 0.4 s, 100% |
+| NASA, Home page | 19 MB, 2.4 s, 75% | 61 MB, 1.1 s, 100% | 541 MB, 2.0 s, 100% |
+| Apple, iPhone page | 29 MB, 3.5 s, 27% | 44 MB, 1.1 s, 98% | 404 MB, 1.5 s, 100% |
+
+Each cell shows peak memory, time and the share of Chrome's visible words found. Medians of five runs, each in a new process, on a Ryzen AI 7 350 laptop, 28 December 2026: DOMScape 0.8.0, Lightpanda 1.0.11, Chrome 159. On Apple's page DOMScape left out the financing and legal notes at the bottom, which hold most of the words. See [the script and raw results](bench/pages/README.md).
+
+### Bulk reading
+
 The `bench --bulk` command serves a small repeated page over loopback HTTP/1.1. Public internet throughput depends on network latency, page size and server limits. Linux `bench_peak_rss_mb` includes the process high-water mark. PSS and private dirty memory are measured after cleanup.
 
 | URLs at concurrency 64 | Completed | Elapsed | URLs per second | Peak RSS |
 | ---: | ---: | ---: | ---: | ---: |
-| 10,000 | 10,000 | 0.425 s | 23,484 | 17.2 MiB |
-| 100,000 | 100,000 | 4.118 s | 24,281 | 28.3 MiB |
-| 1,000,000 | 1,000,000 | 47.193 s | 21,189 | 166.9 MiB |
+| 10,000 | 10,000 | 0.427 s | 23,394 | 17.2 MiB |
+| 100,000 | 100,000 | 4.307 s | 23,214 | 28.4 MiB |
+| 1,000,000 | 1,000,000 | 53.553 s | 18,673 | 166.5 MiB |
 
-The following measurements include earlier builds and separate workloads.
+Measured on the same laptop and date. The first two rows are medians of three runs and the last is a single run.
 
-- **Stripped native binary (`build/domscape`):** **`4.73 MiB` (`4,961,864 B`, stripped)** (GCC 16 LTO + `-fno-rtti` + pure-C `-fno-unwind-tables` + `-Os`/`-O2` split + `--gc-sections` + `-s`), bundling QuickJS-ng `-O2`, Turbo `-O2` Wasm 1.0 (`0xFC` + 128-bit SIMD `0xFD`, `64 MiB`, `50M` fuel), `WeakRef`, atomic `.qbc` script + ES module bytecode disk cache (`DSBC02\0\0`), pseudo-`Worker`, Mega-App APIs (`PointerEvent`/`execCommand`/`el.animate`/`adoptedStyleSheets`/`PerformanceObserver`/`navigator.locks`/4 MB OPFS), Software Rasterizer + pure-C++ **GLSL ES 1.00/3.00 bytecode shader VM** (`gpu="native"` `struct` declarations/field access, recursive user-function register-frame save/restore, `dFdx`/`dFdy`/`fwidth`, offscreen `Framebuffer` render-to-texture, near-plane `w >= 1e-5` triangle/line clipping, textures incl. `GL_MIRRORED_REPEAT`, varyings, blending, culling, scissor, `colorMask`/`depthMask`, `LINES`/`POINTS`, `discard`, CSS radial/linear gradients, rounded-rects, soft+hard box-shadows, border opacity, inline `<svg>`, `<img data:...>`, progressive JPEG `SOF2`, GIF LZW, premultiplied area-averaged downsampling, SoM PNG), pure-C++ **WebFont engine** (TTF/OTF `CFF `/`CFF2`/WOFF1/WOFF2 Brotli + Variable Fonts `fvar`/`avar`/`gvar`/`HVAR`/`vstore`/`blend`, numeric CSS `font-weight` 100–900, **CSS `font-variation-settings`**, **OpenType `kern` Format 0 + `GPOS` PairPos (`LookupType 2`/`9`) kerning**, **`GSUB` `LookupType 1`/`4`/`7` + Arabic contextual joining (`isol`/`init`/`medi`/`fina`/`rlig`/`liga` + Presentation Forms-B fallback) & lightweight RTL visual run ordering for Arabic/Hebrew**, CFF `Private.Subrs` after `Private.size`, transformed `glyf`/`hmtx` `flags != 0` omitted LSBs, composite glyphs, `overlapSimpleBitmap`, 4× AA scanline rasterizer, verified on real `/usr/share/fonts` corpora incl. `DroidKufi`/`DroidSansHebrew`, `FontFace`/`document.fonts`, and anonymous-CORS policy/SSRF/DLP-checked `http(s)` `@font-face` fetching on `gpu="native"` — skipped in `--fast`/bulk mode), 3-tier **`NativeOcr` v3** (incl. solid dark scanner-frame border cropping) + lazily auto-discovered **131.2 KiB `84`-char `int8` CRNN+CTC cursive/symbol/freehand neural OCR** (`models/dsocr01_cursive.bin` or `<prefix>/share/domscape/models/dsocr01_cursive.bin`, `ScopedModelBatch` loads once per multi-page PDF then releases to `0 B` idle RAM, 2-Conv2D `flags & 4`, `1.94%` CER on 30 held-out unseen `Z003-MediumItalic.otf` cursive words + exact `"Total: $12.50"` + jittered freehand cursive with `PATH=""`, faint `<5`-pixel binarizer fallback + contrast stretch, `--ocr-model` / `DOMSCAPE_OCR_MODEL` override), pure-C++ **`AvDecoder` v3** (extended WAV, native FLAC incl. LPC subframes + stereo decorrelation, fMP4 `tenc`/`frma`/`senc`/`mdhd`/multi-`vttc` `wvtt`/`stpp` comments+entities, WebM `ContentEncKeyID`/`ChapString`, HLS `AES-128`/`SESSION-KEY`/case-insensitive FairPlay, DASH `default_KID`/`P...T...S`, zero DRM decryption), Web Audio Pseudo-DSP, native `ServiceWorkerManager` proxy, session-scoped `WebRtcRegistry`, live WebSocket/SSE, OpenSSL `crypto.subtle`, IndexedDB, Streams, zero-pixel CSS `LayoutEngine`, native CDP server (`domscape cdp`), **22 official API bridges** (13 public incl. Google Docs/Sheets export, GitHub Issues/PRs, X oEmbed, plus **all 9 of 9 sanctioned `AuthProfile` REST/OAuth/GraphQL bridges**: Figma, Notion, Linear, Google Docs v1, Sheets v4, Drive v3, Gmail read-only v1 GET, X API v2, Reddit OAuth + `domscape auth check`, all 9 verified over real OpenSSL TLS + live upstream HTTPS probes), DOM-attribute `gate_vendor` diagnostics + `llms-full.txt` discovery, RFC 9110 `Retry-After`, pure-C++ multi-page PDF, and Fort Knox v2.
-- **48 concurrent mixed tabs (12 static, 36 active JS/ESM/SPA contexts, 9 nested iframes): `28.8 MB` total RSS** (1 process, `0 MB` Chrome).
-- **Local chunked streaming bulk research (`--fast`, single-reactor `epoll` + zero-DOM extractor + `TCP_QUICKACK`, `4096 URLs per fast batch`):**
-  - **1,000 URLs** (`bench --bulk 1000 --concurrency 64`, loopback HTTP/1.1): **`49 ms`** (**`20,175.2 URLs/sec`**), **`3.25 MB` PSS**, `2.55 MB` PrivDirty, `10.8 MB` peak RSS.
-  - **5,000 URLs** (`bench --bulk 5000 --concurrency 64`): **`216 ms`** (**`23,147.1 URLs/sec`**), **`3.91 MB` PSS**, `3.20 MB` PrivDirty, `14.8 MB` peak RSS.
-  - **10,000 URLs** (`bench --bulk 10000 --concurrency 64`, chunked streaming + Fort Knox Aho-Corasick/DLP): **`353 ms`** (**`28,320.9 URLs/sec`**), **`4.23 MB` PSS**, `2.41 MB` PrivDirty, **`16.8 MB` peak RSS**.
-  - **BM25 RAG drill-down (`query_corpus`, 1,000+ URL `.jsonl`):** **`10.7 ms`** 2-pass streaming BM25 with exact cited passages.
-  - **Conditional change monitoring (`monitor_diff`, HTTP 304):** **`19 tokens`** when unchanged; minimal `+`/`-` semantic diff when modified.
-  - **5,004 URLs (Python E2E chunked streaming `>4096` boundary + O(1) LSH SimHash):** **`670.0 ms`** (**`7,003.5 URLs/s`**), **`17.80 MB` peak RSS**, `312` near-duplicates collapsed.
-  - **1,000 URLs (Python E2E w/ dedup, SSRF, 403, relevance ranking):** **`104.8 ms`** (**`9,559.9 URLs/sec`**), **`14.64 MB` peak RSS**, `0` external CSS fetches.
-  - **Live internet HTTPS (`iana.org`, `example.com`, `wikipedia.org`, `httpbin.org`, `news.ycombinator.com`, `github.com`):** **`6/6 ok`, `h2=6`, `fast=6`, `1,088 ms`, `13.1 MB` peak RSS**; same-host 5-URL `iana.org` multiplexed HTTP/2: **`5/5 ok`, `h2=5`, `1,199 ms`, `12.5 MB` peak RSS**.
-- **Real-world heavy SPA (a private Alpine.js 3.14.1 app, 367 `<template>` tags, 13 JS + 13 CSS):** **`22.65 MB` PSS** / **`31.12 MB` RSS** for 1 tab (vs Headless Chrome **`549.49 MB` PSS / `1,614.81 MB` RSS** — **24.3× lower PSS, 51.9× lower RSS**); **`77.23 MB` PSS** / **`85.71 MB` RSS** for 5 tabs (vs Chrome **`1,087.30 MB` PSS / `2,718.57 MB` RSS** — **14.1× lower PSS, 31.7× lower RSS**); closing all 5 tabs reclaims to **`8.14 MB` PSS** (`4.06 MB` private dirty, `0 MB` Chrome).
-- **Idle RSS (0 tabs):** **`6.50 MB`** (`1.95 MB` PSS, `1.45 MB` private dirty).
-- **40-tab mixed workload (`10 static + 10 heavy-spa + 10 esm-app + 10 vdom-spa`):** **`21.07 MB` RSS** (down from `31.3 MB` — **−33%**), reclaiming back to **`10.15 MB`** (`1.96 MB` anon heap) on close via `malloc_trim(0)`.
-- **Static page latency:** `1.9 ms` local turn; **5-source parallel research:** `2.8 ms` local.
-- **Token savings:** **92.7%** (`interactive` `@eN` refs) / **97.3%** (Readability `markdown`) vs raw HTML.
+### Idle and size
+
+- **MCP server with no pages open:** 6.6 MiB RSS, 2.0 MiB PSS
+- **Stripped Linux binary (GCC 16):** 4.73 MiB
 
 ## Architecture (`src/`)
 
